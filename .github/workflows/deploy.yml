@@ -79,7 +79,6 @@ jobs:
           key: storage-${{ github.run_id }}
 
       - name: Refresh search index
-        if: github.event_name != 'push'
         run: |
           php artisan scout:flush 'App\Models\Beer'
           sleep 5
