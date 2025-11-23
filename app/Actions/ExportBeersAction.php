@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Models\Beer;
+use Illuminate\Support\Facades\Storage;
 use League\Csv\Writer;
 
 class ExportBeersAction
@@ -12,29 +13,6 @@ class ExportBeersAction
         $csv = Writer::createFromString();
 
         $beers = Beer::query()->get();
-
-        if ($beers->isEmpty()) {
-            $csv->insertOne([
-                'id',
-                'url',
-                'name',
-                'brewery',
-                'style',
-                'description',
-                'hops',
-                'tags',
-                'abv',
-                'price',
-                'stock',
-                'size',
-                'published_at',
-                'modified_at',
-                'created_at',
-                'updated_at',
-            ]);
-
-            return $csv->toString();
-        }
 
         $csv->insertOne([
             'id',
@@ -76,6 +54,10 @@ class ExportBeersAction
             ]);
         }
 
-        return $csv->toString();
+        $filePath = 'exports/beers-'.now()->format('Y-m-d-His').'.csv';
+
+        Storage::disk('local')->put($filePath, $csv->toString());
+
+        return $filePath;
     }
 }

@@ -5,18 +5,33 @@ namespace Tests\Feature;
 use App\Actions\ExportBeersAction;
 use App\Models\Beer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ExportBeersActionTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_it_exports_beers_to_csv_with_correct_headers(): void
+    public function test_it_writes_csv_file_to_storage(): void
     {
+        Storage::fake('local');
+
         $action = new ExportBeersAction;
 
-        $csvContent = $action->execute();
+        $filePath = $action->execute();
 
+        Storage::disk('local')->assertExists($filePath);
+    }
+
+    public function test_it_exports_beers_to_csv_with_correct_headers(): void
+    {
+        Storage::fake('local');
+
+        $action = new ExportBeersAction;
+
+        $filePath = $action->execute();
+
+        $csvContent = Storage::disk('local')->get($filePath);
         $lines = explode("\n", trim($csvContent));
         $headers = str_getcsv($lines[0]);
 
@@ -42,10 +57,13 @@ class ExportBeersActionTest extends TestCase
 
     public function test_it_exports_empty_csv_when_no_beers_exist(): void
     {
+        Storage::fake('local');
+
         $action = new ExportBeersAction;
 
-        $csvContent = $action->execute();
+        $filePath = $action->execute();
 
+        $csvContent = Storage::disk('local')->get($filePath);
         $lines = explode("\n", trim($csvContent));
 
         $this->assertCount(1, $lines);
@@ -53,6 +71,8 @@ class ExportBeersActionTest extends TestCase
 
     public function test_it_exports_single_beer_to_csv(): void
     {
+        Storage::fake('local');
+
         $beer = Beer::factory()->create([
             'name' => 'Test IPA',
             'brewery' => 'Test Brewery',
@@ -65,8 +85,9 @@ class ExportBeersActionTest extends TestCase
 
         $action = new ExportBeersAction;
 
-        $csvContent = $action->execute();
+        $filePath = $action->execute();
 
+        $csvContent = Storage::disk('local')->get($filePath);
         $lines = explode("\n", trim($csvContent));
 
         $this->assertCount(2, $lines);
@@ -77,12 +98,15 @@ class ExportBeersActionTest extends TestCase
 
     public function test_it_exports_multiple_beers_to_csv(): void
     {
+        Storage::fake('local');
+
         Beer::factory()->count(3)->create();
 
         $action = new ExportBeersAction;
 
-        $csvContent = $action->execute();
+        $filePath = $action->execute();
 
+        $csvContent = Storage::disk('local')->get($filePath);
         $lines = explode("\n", trim($csvContent));
 
         $this->assertCount(4, $lines);
@@ -90,6 +114,8 @@ class ExportBeersActionTest extends TestCase
 
     public function test_it_properly_formats_json_fields_in_csv(): void
     {
+        Storage::fake('local');
+
         $beer = Beer::factory()->create([
             'hops' => ['Citra', 'Mosaic', 'Simcoe'],
             'tags' => ['hoppy', 'citrus', 'bitter'],
@@ -97,7 +123,9 @@ class ExportBeersActionTest extends TestCase
 
         $action = new ExportBeersAction;
 
-        $csvContent = $action->execute();
+        $filePath = $action->execute();
+
+        $csvContent = Storage::disk('local')->get($filePath);
 
         $this->assertStringContainsString('Citra', $csvContent);
         $this->assertStringContainsString('Mosaic', $csvContent);
@@ -108,6 +136,8 @@ class ExportBeersActionTest extends TestCase
 
     public function test_it_includes_all_beer_attributes(): void
     {
+        Storage::fake('local');
+
         $beer = Beer::factory()->create([
             'url' => 'https://example.com/test-beer/',
             'name' => 'Unique Beer Name',
@@ -122,7 +152,9 @@ class ExportBeersActionTest extends TestCase
 
         $action = new ExportBeersAction;
 
-        $csvContent = $action->execute();
+        $filePath = $action->execute();
+
+        $csvContent = Storage::disk('local')->get($filePath);
 
         $this->assertStringContainsString($beer->id, $csvContent);
         $this->assertStringContainsString('https://example.com/test-beer/', $csvContent);
@@ -134,5 +166,17 @@ class ExportBeersActionTest extends TestCase
         $this->assertStringContainsString('720', $csvContent);
         $this->assertStringContainsString('12', $csvContent);
         $this->assertStringContainsString('500ml', $csvContent);
+    }
+
+    public function test_it_returns_file_path(): void
+    {
+        Storage::fake('local');
+
+        $action = new ExportBeersAction;
+
+        $filePath = $action->execute();
+
+        $this->assertStringStartsWith('exports/beers-', $filePath);
+        $this->assertStringEndsWith('.csv', $filePath);
     }
 }
