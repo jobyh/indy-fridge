@@ -10,9 +10,14 @@ class ExportBeersAction
 {
     public function execute(): string
     {
-        $csv = Writer::createFromString();
+        $disk = Storage::disk('local');
 
-        $beers = Beer::query()->get();
+        if (! $disk->exists('exports')) {
+            $disk->makeDirectory('exports');
+        }
+
+        $path = $disk->path('exports/beers-'.now()->format('Y-m-d-His').'.csv');
+        $csv = Writer::from($path, 'w+');
 
         $csv->insertOne([
             'id',
@@ -33,7 +38,7 @@ class ExportBeersAction
             'updated_at',
         ]);
 
-        foreach ($beers as $beer) {
+        Beer::cursor()->each(function (Beer $beer) use ($csv) {
             $csv->insertOne([
                 $beer->id,
                 $beer->url,
@@ -52,12 +57,8 @@ class ExportBeersAction
                 $beer->created_at?->toDateTimeString(),
                 $beer->updated_at?->toDateTimeString(),
             ]);
-        }
+        });
 
-        $filePath = 'exports/beers-'.now()->format('Y-m-d-His').'.csv';
-
-        Storage::disk('local')->put($filePath, $csv->toString());
-
-        return $filePath;
+        return $path;
     }
 }

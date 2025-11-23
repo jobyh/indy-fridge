@@ -5,35 +5,46 @@ namespace Tests\Feature;
 use App\Actions\ExportBeersAction;
 use App\Models\Beer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use League\Csv\Reader;
 use Tests\TestCase;
 
 class ExportBeersActionTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_it_writes_csv_file_to_storage(): void
+    protected ExportBeersAction $action;
+
+    protected function setUp(): void
     {
+        parent::setUp();
         Storage::fake('local');
-
-        $action = new ExportBeersAction;
-
-        $filePath = $action->execute();
-
-        Storage::disk('local')->assertExists($filePath);
+        $this->action = new ExportBeersAction;
     }
 
-    public function test_it_exports_beers_to_csv_with_correct_headers(): void
+    protected function csv(string $path): Reader
     {
-        Storage::fake('local');
+        $csv = Reader::from($path);
+        $csv->setHeaderOffset(0);
 
-        $action = new ExportBeersAction;
+        return $csv;
+    }
 
-        $filePath = $action->execute();
+    public function test_it_creates_csv_file_in_exports_directory(): void
+    {
+        $path = $this->action->execute();
 
-        $csvContent = Storage::disk('local')->get($filePath);
-        $lines = explode("\n", trim($csvContent));
-        $headers = str_getcsv($lines[0]);
+        $this->assertFileExists($path);
+        $this->assertStringContainsString('/exports/beers-', $path);
+    }
+
+    public function test_it_exports_csv_with_correct_headers(): void
+    {
+        $path = $this->action->execute();
+
+        $csv = $this->csv($path);
+        $headers = $csv->getHeader();
 
         $this->assertSame([
             'id',
@@ -57,126 +68,127 @@ class ExportBeersActionTest extends TestCase
 
     public function test_it_exports_empty_csv_when_no_beers_exist(): void
     {
-        Storage::fake('local');
+        $path = $this->action->execute();
 
-        $action = new ExportBeersAction;
+        $csv = $this->csv($path);
+        $records = iterator_to_array($csv->getRecords());
 
-        $filePath = $action->execute();
-
-        $csvContent = Storage::disk('local')->get($filePath);
-        $lines = explode("\n", trim($csvContent));
-
-        $this->assertCount(1, $lines);
+        $this->assertCount(0, $records);
     }
 
-    public function test_it_exports_single_beer_to_csv(): void
+    public function test_it_exports_single_beer_with_all_attributes(): void
     {
-        Storage::fake('local');
-
         $beer = Beer::factory()->create([
+            'url' => 'https://example.com/test-beer/',
             'name' => 'Test IPA',
             'brewery' => 'Test Brewery',
             'style' => 'IPA',
+            'description' => 'A hoppy beer',
+            'hops' => ['Citra', 'Mosaic'],
+            'tags' => ['hoppy', 'citrus'],
             'abv' => 6.5,
             'price' => 650,
             'stock' => 5,
             'size' => '440ml',
         ]);
 
-        $action = new ExportBeersAction;
+        $csv = $this->csv($this->action->execute());
+        $records = Collection::make($csv->getRecords());
 
-        $filePath = $action->execute();
+        $this->assertCount(1, $records);
 
-        $csvContent = Storage::disk('local')->get($filePath);
-        $lines = explode("\n", trim($csvContent));
-
-        $this->assertCount(2, $lines);
-        $this->assertStringContainsString('Test IPA', $csvContent);
-        $this->assertStringContainsString('Test Brewery', $csvContent);
-        $this->assertStringContainsString('IPA', $csvContent);
+        $record = $records->first();
+        $this->assertSame([
+            'id' => (string)$beer->id,
+            'url' => 'https://example.com/test-beer/',
+            'name' => 'Test IPA',
+            'brewery' => 'Test Brewery',
+            'style' => 'IPA',
+            'description' => 'A hoppy beer',
+            'hops' => '["Citra","Mosaic"]',
+            'tags' => '["hoppy","citrus"]',
+            'abv' => '6.5',
+            'price' => '650',
+            'stock' => '5',
+            'size' => '440ml',
+            'published_at' => $beer->published_at->toDateTimeString(),
+            'modified_at' => $beer->modified_at->toDateTimeString(),
+            'created_at' => $beer->created_at->toDateTimeString(),
+            'updated_at' => $beer->updated_at->toDateTimeString(),
+        ], $record);
     }
 
     public function test_it_exports_multiple_beers_to_csv(): void
     {
-        Storage::fake('local');
-
         Beer::factory()->count(3)->create();
 
-        $action = new ExportBeersAction;
+        $path = $this->action->execute();
 
-        $filePath = $action->execute();
+        $csv = $this->csv($path);
+        $records = iterator_to_array($csv->getRecords());
 
-        $csvContent = Storage::disk('local')->get($filePath);
-        $lines = explode("\n", trim($csvContent));
-
-        $this->assertCount(4, $lines);
+        $this->assertCount(3, $records);
     }
 
-    public function test_it_properly_formats_json_fields_in_csv(): void
+    public function test_it_properly_encodes_json_arrays_in_csv(): void
     {
-        Storage::fake('local');
-
-        $beer = Beer::factory()->create([
-            'hops' => ['Citra', 'Mosaic', 'Simcoe'],
+        Beer::factory()->create([
+            'hops' => ['Citra', 'Mosaic', 'Nelson Sauvin'],
             'tags' => ['hoppy', 'citrus', 'bitter'],
         ]);
 
-        $action = new ExportBeersAction;
+        $csv = $this->csv($this->action->execute());
+        $record = Collection::make($csv->getRecords())->first();
 
-        $filePath = $action->execute();
-
-        $csvContent = Storage::disk('local')->get($filePath);
-
-        $this->assertStringContainsString('Citra', $csvContent);
-        $this->assertStringContainsString('Mosaic', $csvContent);
-        $this->assertStringContainsString('Simcoe', $csvContent);
-        $this->assertStringContainsString('hoppy', $csvContent);
-        $this->assertStringContainsString('citrus', $csvContent);
+        $this->assertSame(
+            ['Citra', 'Mosaic', 'Nelson Sauvin'],
+            json_decode($record['hops'], associative: true),
+        );
+        $this->assertSame(
+            ['hoppy', 'citrus', 'bitter'],
+            json_decode($record['tags'], associative: true)
+        );
     }
 
-    public function test_it_includes_all_beer_attributes(): void
+    public function test_it_handles_null_optional_fields(): void
     {
-        Storage::fake('local');
-
-        $beer = Beer::factory()->create([
-            'url' => 'https://example.com/test-beer/',
-            'name' => 'Unique Beer Name',
-            'brewery' => 'Unique Brewery',
-            'style' => 'Stout',
-            'description' => 'A unique description',
-            'abv' => 7.2,
-            'price' => 720,
-            'stock' => 12,
-            'size' => '500ml',
+        Beer::factory()->create([
+            'modified_at' => null,
         ]);
 
-        $action = new ExportBeersAction;
+        $csv = $this->csv($this->action->execute());
+        $record = Collection::make($csv->getRecords())->first();
 
-        $filePath = $action->execute();
-
-        $csvContent = Storage::disk('local')->get($filePath);
-
-        $this->assertStringContainsString($beer->id, $csvContent);
-        $this->assertStringContainsString('https://example.com/test-beer/', $csvContent);
-        $this->assertStringContainsString('Unique Beer Name', $csvContent);
-        $this->assertStringContainsString('Unique Brewery', $csvContent);
-        $this->assertStringContainsString('Stout', $csvContent);
-        $this->assertStringContainsString('A unique description', $csvContent);
-        $this->assertStringContainsString('7.2', $csvContent);
-        $this->assertStringContainsString('720', $csvContent);
-        $this->assertStringContainsString('12', $csvContent);
-        $this->assertStringContainsString('500ml', $csvContent);
+        $this->assertEquals('', $record['modified_at']);
     }
 
-    public function test_it_returns_file_path(): void
+    public function test_it_handles_empty_json_arrays(): void
     {
-        Storage::fake('local');
+        Beer::factory()->create([
+            'hops' => [],
+            'tags' => [],
+        ]);
 
-        $action = new ExportBeersAction;
+        $csv = $this->csv($this->action->execute());
+        $record = Collection::make($csv->getRecords())->first();
 
-        $filePath = $action->execute();
+        $this->assertEquals('[]', $record['hops']);
+        $this->assertEquals('[]', $record['tags']);
+    }
 
-        $this->assertStringStartsWith('exports/beers-', $filePath);
-        $this->assertStringEndsWith('.csv', $filePath);
+    public function test_it_handles_special_characters_in_fields(): void
+    {
+        Beer::factory()->create([
+            'name' => 'Beer "Special", Edition',
+            'description' => "A beer with\nnewlines and \"quotes\"",
+            'brewery' => 'Brewery, & Co.',
+        ]);
+
+        $csv = $this->csv($this->action->execute());
+        $record = Collection::make($csv->getRecords())->first();
+
+        $this->assertEquals('Beer "Special", Edition', $record['name']);
+        $this->assertEquals("A beer with\nnewlines and \"quotes\"", $record['description']);
+        $this->assertEquals('Brewery, & Co.', $record['brewery']);
     }
 }
