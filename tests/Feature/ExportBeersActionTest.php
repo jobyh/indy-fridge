@@ -191,4 +191,10 @@ class ExportBeersActionTest extends TestCase
         $this->assertEquals("A beer with\nnewlines and \"quotes\"", $record['description']);
         $this->assertEquals('Brewery, & Co.', $record['brewery']);
     }
+
+    public function test_it_uses_filename_override(): void
+    {
+        $this->action->execute('custom-export.csv');
+        $this->assertTrue(Storage::disk('local')->exists('exports/custom-export.csv'));
+    }
 }

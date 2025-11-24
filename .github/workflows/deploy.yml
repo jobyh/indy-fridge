@@ -88,6 +88,9 @@ jobs:
       - name: Generate take-out menu
         run: php artisan app:take-out-menu
 
+      - name: Export beers to CSV
+        run: php artisan tinker --execute="(new App\Actions\ExportBeersAction)->execute('beers.csv')"
+
       - name: Generate static site
         run: php artisan export -vvv
 
@@ -95,6 +98,12 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
+
+      - name: Upload beers CSV
+        uses: actions/upload-artifact@v4
+        with:
+          name: beers-csv
+          path: storage/app/exports/beers.csv
 
       - name: Allow Nightwatch agent time to finish
         run: sleep 10

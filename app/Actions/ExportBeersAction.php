@@ -8,7 +8,7 @@ use League\Csv\Writer;
 
 class ExportBeersAction
 {
-    public function execute(): string
+    public function execute($filename = null): string
     {
         $disk = Storage::disk('local');
 
@@ -16,7 +16,8 @@ class ExportBeersAction
             $disk->makeDirectory('exports');
         }
 
-        $path = $disk->path('exports/beers-'.now()->format('Y-m-d-His').'.csv');
+        $filename = $filename ?? 'beers-'.now()->format('Y-m-d-His').'.csv';
+        $path = $disk->path('exports/'.$filename);
         $csv = Writer::from($path, 'w+');
 
         $csv->insertOne([
