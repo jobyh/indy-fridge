@@ -9,8 +9,9 @@
 /storage/debugbar
 /storage/pail
 /vendor
-/.claude/agents
-/.claude/settings.local.json
+.claude/*
+!.claude/agents
+!.claude/settings.json
 .env
 .env.backup
 .env.production
