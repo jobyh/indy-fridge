@@ -8,6 +8,7 @@
                 Alpine.effect(() => this.active ? this.applyFilter() : this.clearFilter())
             },
             applyFilter() {
+                window.dispatchEvent(new CustomEvent('filterByFavorites'))
                 this.items.forEach(url => {
                     window.dispatchEvent(new CustomEvent('urlFacetToggle', {
                         detail: { value: url }
