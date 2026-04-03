@@ -53,8 +53,10 @@ const customHits = connectInfiniteHits(function (renderOptions) {
   )
 })
 
-const createRefinementList = facet =>
-  connectRefinementList(function (renderOptions, isFirstRender) {
+const createRefinementList = facet => {
+  let hasCleaned = false
+
+  return connectRefinementList(function (renderOptions, isFirstRender) {
     const { items, refine } = renderOptions
 
     window.dispatchEvent(
@@ -70,11 +72,16 @@ const createRefinementList = facet =>
       window.addEventListener(`${facet}FacetToggle`, event => {
         refine(event.detail.value)
       })
+    }
 
-      // Remove stale favorites based on available url facet options.
-      if (facet === 'url' && Alpine.store('favorites')) {
+    // Remove stale favorites based on available url facet options.
+    // Runs once after the first results arrive (items is empty on first render).
+    if (facet === 'url' && !hasCleaned && items.length > 0) {
+      hasCleaned = true
+      const favorites = Alpine.store('favorites')
+
+      if (favorites && favorites.items.length > 0) {
         const facets = items.map(item => item.value)
-        const favorites = Alpine.store('favorites')
         favorites.items = favorites.items.filter(url => facets.includes(url))
 
         if (favorites.items.length === 0 && favorites.active) {
@@ -83,6 +90,7 @@ const createRefinementList = facet =>
       }
     }
   })
+}
 
 const customClearRefinements = connectClearRefinements(
   function (renderOptions, isFirstRender) {
