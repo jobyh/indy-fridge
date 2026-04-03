@@ -1,4 +1,4 @@
-import Alpine from '@alpinejs/csp'
+import Alpine from 'alpinejs'
 import Nprogress from 'nprogress'
 import persist from '@alpinejs/persist'
 import './algolia'

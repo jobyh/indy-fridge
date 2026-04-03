@@ -7,7 +7,7 @@ import {
   connectClearRefinements,
 } from 'instantsearch.js/es/connectors'
 import Nprogress from 'nprogress'
-import Alpine from '@alpinejs/csp'
+import Alpine from 'alpinejs'
 
 const searchClient = algoliaSearch(
   import.meta.env.VITE_ALGOLIA_APP_ID,
