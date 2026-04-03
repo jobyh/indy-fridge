@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Beer;
+
 return [
 
     /*
@@ -116,10 +118,36 @@ return [
         'id' => env('ALGOLIA_APP_ID', ''),
         'secret' => env('ALGOLIA_SECRET', ''),
         'index-settings' => [
-            // 'users' => [
-            //     'searchableAttributes' => ['id', 'name', 'email'],
-            //     'attributesForFaceting'=> ['filterOnly(email)'],
-            // ],
+            Beer::class => [
+                'searchableAttributes' => [
+                    'unordered(brewery)',
+                    'unordered(hops)',
+                    'unordered(name)',
+                    'unordered(description)',
+                    'unordered(tags)',
+                ],
+                'attributesForFaceting' => [
+                    'brewery',
+                    'hops',
+                    'style',
+                    'tag',
+                    'url',
+                ],
+                'ranking' => [
+                    'typo',
+                    'geo',
+                    'words',
+                    'filters',
+                    'proximity',
+                    'attribute',
+                    'exact',
+                    'custom',
+                ],
+                'customRanking' => [
+                    'desc(modified_at)',
+                    'asc(price)',
+                ],
+            ],
         ],
     ],
 
