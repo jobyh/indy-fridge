@@ -1,4 +1,5 @@
 /.phpunit.cache
+/boost.json
 /dist
 /node_modules
 /public/build
@@ -12,6 +13,7 @@
 .claude/*
 !.claude/agents
 !.claude/settings.json
+/CLAUDE.md
 .env
 .env.backup
 .env.production
