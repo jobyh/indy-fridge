@@ -2,17 +2,20 @@
 
 namespace App\Models\Settings;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Support\Carbon;
+
 class BuildSetting extends Setting
 {
-    public function casts(): array
+    protected function value(): Attribute
     {
-        return [
-            'value' => 'datetime',
-        ];
+        return Attribute::make(
+            get: fn ($value) => Carbon::parse(json_decode($value)),
+        );
     }
 
-    public function forHumans()
+    public function forHumans(): string
     {
-        return 'List refreshed ' . $this->value->timezone('Europe/London')->format('M jS  H:i');
+        return 'List refreshed '.$this->value->timezone('Europe/London')->format('M jS  H:i');
     }
 }
