@@ -19,7 +19,10 @@ class PreFlightCheckCommand extends Command
     public function handle()
     {
         if (Beer::count() === 0) {
-            Log::error('No beers found');
+            $message = 'No beers found';
+
+            Log::error($message);
+            $this->error($message);
 
             return self::FAILURE;
         }
