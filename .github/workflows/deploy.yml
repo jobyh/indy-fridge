@@ -22,12 +22,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Restore database cache
         id: cache-db
         if: github.event_name == 'push'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: database/database.sqlite
           key: db-${{ github.run_id }}
@@ -37,7 +37,7 @@ jobs:
       - name: Restore storage cache
         id: cache-storage
         if: github.event_name == 'push'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: storage/app/public
           key: storage-${{ github.run_id }}
@@ -87,14 +87,14 @@ jobs:
 #      - name: Generate take-out menu
 #        run: php artisan app:take-out-menu
 
-#      - name: Export beers to CSV
-#        run: php artisan tinker --execute="(new App\Actions\ExportBeersAction)->execute('beers.csv')"
+      - name: Export beers to CSV
+        run: php artisan tinker --execute="(new App\Actions\ExportBeersAction)->execute('beers.csv')"
 
       - name: Generate static site
         run: php artisan export -vvv
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ./dist
 
@@ -109,7 +109,7 @@ jobs:
 
       - name: Upload Laravel log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: laravel-log
           path: storage/logs/laravel.log
@@ -124,4 +124,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
