@@ -64,16 +64,19 @@ jobs:
         if: github.event_name != 'push'
         run: php artisan roach:run IndySpider
 
+      - name: Pre-flight checks
+        run: php artisan app:pre-flight
+
       - name: Save database cache
         if: github.event_name != 'push'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: database/database.sqlite
           key: db-${{ github.run_id }}
 
       - name: Save storage cache
         if: github.event_name != 'push'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: storage/app/public
           key: storage-${{ github.run_id }}
