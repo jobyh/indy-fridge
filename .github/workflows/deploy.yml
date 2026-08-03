@@ -99,7 +99,7 @@ jobs:
           path: ./dist
 
       - name: Upload beers CSV
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: beers-csv
           path: storage/app/private/exports/beers.csv
