@@ -45,7 +45,7 @@ class IndySpider extends BasicSpider
     public function parse(Response $response): Generator
     {
         $data = [
-            'url' => str($response->getRequest()->getUri())->after('https://theindependent.pub/')->prepend('/')->rtrim('/'),
+            'url' => str($response->getRequest()->getUri())->after('https://theindependent.pub/')->prepend('/')->rtrim('/')->value(),
             'brewery' => $this->safeFilter($response, '.elementor-element-d4cf7e7 h2')?->text(),
             'name' => $this->safeFilter($response, '.elementor-element-5301631 h1')?->text(),
             'style' => $this->safeFilter($response, '.elementor-element-a62ad98 h4')?->text() ?? '',
