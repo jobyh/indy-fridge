@@ -84,11 +84,11 @@ jobs:
           sleep 5
           php artisan scout:import 'App\Models\Beer'
 
-      - name: Generate take-out menu
-        run: php artisan app:take-out-menu
+#      - name: Generate take-out menu
+#        run: php artisan app:take-out-menu
 
-      - name: Export beers to CSV
-        run: php artisan tinker --execute="(new App\Actions\ExportBeersAction)->execute('beers.csv')"
+#      - name: Export beers to CSV
+#        run: php artisan tinker --execute="(new App\Actions\ExportBeersAction)->execute('beers.csv')"
 
       - name: Generate static site
         run: php artisan export -vvv
