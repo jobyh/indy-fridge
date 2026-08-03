@@ -5,6 +5,8 @@ namespace App\Spiders;
 use App\Spiders\Pipeline\StoreProcessor;
 use Generator;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use RoachPHP\Downloader\Middleware\RequestDeduplicationMiddleware;
 use RoachPHP\Extensions\LoggerExtension;
 use RoachPHP\Extensions\StatsCollectorExtension;
@@ -16,7 +18,6 @@ use Symfony\Component\DomCrawler\Crawler;
 
 class IndySpider extends BasicSpider
 {
-
     public array $downloaderMiddleware = [
         RequestDeduplicationMiddleware::class,
     ];
@@ -43,7 +44,7 @@ class IndySpider extends BasicSpider
      */
     public function parse(Response $response): Generator
     {
-        yield $this->item([
+        $data = [
             'url' => str($response->getRequest()->getUri())->after('https://theindependent.pub/')->prepend('/')->rtrim('/'),
             'brewery' => $this->safeFilter($response, '.elementor-element-d4cf7e7 h2')?->text(),
             'name' => $this->safeFilter($response, '.elementor-element-5301631 h1')?->text(),
@@ -62,7 +63,20 @@ class IndySpider extends BasicSpider
             'src' => $this->safeFilter($response, '.elementor-element-63cb0a9 img')?->attr('data-breeze'),
             'published_at' => $this->safeFilter($response, 'meta[property="article:published_time"]')?->attr('content'),
             'modified_at' => $this->safeFilter($response, 'meta[property="article:modified_time"]')?->attr('content'),
-        ]);
+        ];
+
+        $url = $response->getRequest()->getUri();
+
+        try {
+            $validated = $this->validateBeerData($data);
+            yield $this->item($validated);
+        } catch (ValidationException $e) {
+            Log::warning('Beer data validation failed', [
+                'url' => $url,
+                'errors' => $e->errors(),
+                'data' => $data,
+            ]);
+        }
     }
 
     protected function safeFilter(Response $response, string $selector): ?Crawler
@@ -119,7 +133,31 @@ class IndySpider extends BasicSpider
                 'GET',
                 'https://theindependent.pub/shop/beer/',
                 [$this, 'parseListing']
-            )
+            ),
         ];
+    }
+
+    protected function validateBeerData(array $data): array
+    {
+        $validator = Validator::make($data, [
+            'url' => ['required', 'string', 'max:255'],
+            'brewery' => ['nullable', 'string', 'max:255'],
+            'name' => ['nullable', 'string', 'max:255'],
+            'style' => ['nullable', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'hops' => ['array'],
+            'hops.*' => ['string', 'max:255'],
+            'abv' => ['nullable', 'numeric'],
+            'size' => ['nullable', 'string', 'max:255'],
+            'price' => ['nullable', 'integer'],
+            'stock' => ['required', 'integer'],
+            'tags' => ['array'],
+            'tags.*' => ['string', 'max:255'],
+            'src' => ['nullable', 'string', 'max:255'],
+            'published_at' => ['nullable', 'date_format:Y-m-d\TH:i:sP'],
+            'modified_at' => ['nullable', 'date_format:Y-m-d\TH:i:sP'],
+        ]);
+
+        return $validator->validate();
     }
 }
